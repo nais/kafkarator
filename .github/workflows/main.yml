@@ -172,7 +172,7 @@ jobs:
                 { "target": { "kafka": "enabled", "kind": "tenant" } }
               ]
     steps:
-      - uses: nais/fasit-deploy@53e433b1bdd08fc622e03a78584c0832c9083bd3 # ratchet:nais/fasit-deploy@v4.1.1
+      - uses: nais/fasit-deploy@80eadb41b3fa0489493693c5876737c67610cd5d # ratchet:nais/fasit-deploy@v4.2.0
         with:
           chart: oci://${{ env.FEATURE_REGISTRY }}/${{ matrix.feature.name }}
           version: ${{ needs.version.outputs.VERSION }}
