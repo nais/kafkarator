@@ -21,7 +21,7 @@ var ErrFatalProducer = errors.New("transactional producer is in a fatal state an
 type Producer struct {
 	producer   sarama.SyncProducer
 	topic      string
-	logger     *log.Logger
+	logger     *log.Entry
 	brokers    []string
 	txProducer bool
 	tlsConfig  *tls.Config
@@ -32,7 +32,7 @@ type Interface interface {
 	ProduceTx(msg []kafka.Message) (partition int32, offset int64, err error)
 }
 
-func New(brokers []string, topic string, txProducer bool, tlsConfig *tls.Config, logger *log.Logger) (*Producer, error) {
+func New(brokers []string, topic string, txProducer bool, tlsConfig *tls.Config, logger *log.Entry) (*Producer, error) {
 	config := sarama.NewConfig()
 	config.Net.TLS.Enable = true
 	config.Net.TLS.Config = tlsConfig
@@ -41,7 +41,6 @@ func New(brokers []string, topic string, txProducer bool, tlsConfig *tls.Config,
 	config.Producer.Return.Errors = true
 	config.Producer.Return.Successes = true
 	config.ClientID, _ = os.Hostname()
-	sarama.Logger = logger
 
 	if txProducer {
 		uuidStr := uuid.NewString()
@@ -57,7 +56,7 @@ func New(brokers []string, topic string, txProducer bool, tlsConfig *tls.Config,
 	return &Producer{
 		producer:   p,
 		topic:      topic,
-		logger:     logger,
+		logger:     logger.WithField("topic", topic),
 		brokers:    brokers,
 		txProducer: txProducer,
 		tlsConfig:  tlsConfig,

@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/IBM/sarama"
 	"github.com/nais/kafkarator/pkg/canary/certificates"
 	canarykafka "github.com/nais/kafkarator/pkg/canary/kafka"
 	"github.com/nais/kafkarator/pkg/kafka"
@@ -224,8 +225,9 @@ func main() {
 	}
 
 	logger.SetFormatter(logfmt)
+	sarama.Logger = logger
 
-	logger.Infof("kafkarator-canary starting up...")
+	logger.Infof("Canary starting up...")
 
 	err = recordStartupTimes()
 	if err != nil {
@@ -258,19 +260,21 @@ func main() {
 		os.Exit(ExitConfig)
 	}
 
-	prodtx, err := producer.New(viper.GetStringSlice(KafkaBrokers), viper.GetString(KafkaTopic), true, tlsConfig, logger)
+	txTopic := viper.GetString(KafkaTransactionTopic)
+	prodtx, err := producer.New(viper.GetStringSlice(KafkaBrokers), txTopic, true, tlsConfig, log.NewEntry(logger))
 	if err != nil {
 		logger.Errorf("unable to set up kafka tx producer: %s", err)
 		os.Exit(ExitConfig)
 	}
 
-	prod, err := producer.New(viper.GetStringSlice(KafkaBrokers), viper.GetString(KafkaTopic), false, tlsConfig, logger)
+	topic := viper.GetString(KafkaTopic)
+	prod, err := producer.New(viper.GetStringSlice(KafkaBrokers), topic, false, tlsConfig, log.NewEntry(logger))
 	if err != nil {
 		logger.Errorf("unable to set up kafka producer: %s", err)
 		os.Exit(ExitConfig)
 	}
 
-	logger.Infof("Started message producer.")
+	logger.Infof("Started message producers.")
 
 	txCallback := canarykafka.NewCallback(false, consTx)
 	err = consumer.New(ctx, cancel, consumer.Config{
@@ -278,7 +282,7 @@ func main() {
 		GroupID:           viper.GetString(KafkaGroupID),
 		MaxProcessingTime: time.Second * 1,
 		RetryInterval:     time.Second * 10,
-		Topic:             viper.GetString(KafkaTransactionTopic),
+		Topic:             txTopic,
 		Callback:          txCallback.Callback,
 		Logger:            logger,
 		TlsConfig:         tlsConfig,
@@ -295,7 +299,7 @@ func main() {
 		GroupID:           viper.GetString(KafkaGroupID),
 		MaxProcessingTime: time.Second * 1,
 		RetryInterval:     time.Second * 10,
-		Topic:             viper.GetString(KafkaTopic),
+		Topic:             topic,
 		Callback:          callback.Callback,
 		Logger:            logger,
 		TlsConfig:         tlsConfig,
@@ -328,7 +332,7 @@ func main() {
 			TimeStamp: timer,
 			Partition: partition,
 		}
-		logger.Infof("Produced message: %s", message.String())
+		logger.WithField("topic", topic).Infof("Produced message: %s", message.String())
 		LastProducedTimestamp.SetToCurrentTime()
 		LastProducedOffset.Set(float64(offset))
 	}
@@ -342,7 +346,7 @@ func main() {
 		for range 5 {
 			messages = append(messages, kafka.Message(timer.Format(time.RFC3339Nano)))
 		}
-		_, offset, err := prodtx.ProduceTx(messages)
+		partition, offset, err := prodtx.ProduceTx(messages)
 		ProduceTxLatency.Observe(time.Since(timer).Seconds())
 		if err != nil {
 			logger.Errorf("unable to produce transaction on Kafka: %s", err)
@@ -358,7 +362,12 @@ func main() {
 			}
 			return
 		}
-		logger.Infof("Produced transaction")
+		message := canarykafka.Message{
+			Offset:    offset,
+			TimeStamp: timer,
+			Partition: partition,
+		}
+		logger.WithField("topic", txTopic).Infof("Produced transaction: %s", message.String())
 		TransactionTxLatency.Observe(time.Since(timer).Seconds())
 		TransactedOffset.Set(float64(offset))
 	}

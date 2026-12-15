@@ -20,7 +20,7 @@ type Consumer struct {
 	callback      Callback
 	consumer      sarama.ConsumerGroup
 	groupID       string
-	logger        *log.Logger
+	logger        *log.Entry
 	retryInterval time.Duration
 	topic         string
 }
@@ -88,7 +88,6 @@ func New(ctx context.Context, cancel context.CancelFunc, cfg Config) error {
 	config.Consumer.MaxProcessingTime = cfg.MaxProcessingTime
 	config.ClientID, _ = os.Hostname()
 	config.Consumer.Return.Errors = true
-	sarama.Logger = cfg.Logger
 
 	consumer, err := sarama.NewConsumerGroup(cfg.Brokers, cfg.GroupID, config)
 	if err != nil {
@@ -99,7 +98,7 @@ func New(ctx context.Context, cancel context.CancelFunc, cfg Config) error {
 		callback:      cfg.Callback,
 		consumer:      consumer,
 		groupID:       cfg.GroupID,
-		logger:        cfg.Logger,
+		logger:        cfg.Logger.WithField("topic", cfg.Topic),
 		retryInterval: cfg.RetryInterval,
 		topic:         cfg.Topic,
 	}
