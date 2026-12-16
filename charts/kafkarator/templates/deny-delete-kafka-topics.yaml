@@ -1,0 +1,33 @@
+{{- $tenant := ((.Values.fasit | default dict).tenant | default dict).name | default "nav" }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deny-delete-kafka-topics
+  labels:
+    {{- include "kafkarator.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups:   ["kafka.nais.io"]
+      apiVersions: ["*"]
+      operations:  ["DELETE"]
+      resources:   ["topics"]
+  validations:
+    # On DELETE the submitted object is in oldObject; object is null.
+    - message: "Deleting Topic is not allowed without the kafka.nais.io/removeDataWhenResourceIsDeleted annotation. Documentation: https://docs.{{ $tenant }}.cloud.nais.io/persistence/kafka/how-to/delete/"
+      expression: |
+        has(oldObject.metadata.annotations) &&
+        oldObject.metadata.annotations[?'kafka.nais.io/removeDataWhenResourceIsDeleted'].orValue('') == 'true'
+
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deny-delete-kafka-topics
+  labels:
+    {{- include "kafkarator.labels" . | nindent 4 }}
+spec:
+  policyName: deny-delete-kafka-topics
+  validationActions: [Deny]
