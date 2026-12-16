@@ -1,6 +1,6 @@
 module github.com/nais/kafkarator
 
-go 1.26.5
+go 1.26.12
 
 tool (
 	github.com/securego/gosec/v2/cmd/gosec
