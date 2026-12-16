@@ -26,7 +26,6 @@ spec:
     - message: >-
         Compacted topics can not use tiered storage with local retention.
         Please remove the local retention configuration from the topic.
-
         Please see the documentation at https://docs.{{ $tenant }}.cloud.nais.io/persistence/kafka/how-to/create/
       expression: >-
         request.kind.kind != 'Topic' ||
