@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/IBM/sarama"
 	"github.com/nais/kafkarator/pkg/canary/certificates"
 	canarykafka "github.com/nais/kafkarator/pkg/canary/kafka"
 	"github.com/nais/kafkarator/pkg/kafka"
@@ -225,8 +224,6 @@ func main() {
 	}
 
 	logger.SetFormatter(logfmt)
-	sarama.Logger = logger
-
 	logger.Infof("Canary starting up...")
 
 	err = recordStartupTimes()
