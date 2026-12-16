@@ -1,0 +1,50 @@
+{{- if .Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1" }}
+{{- $valid := splitList " " (.Values.aiven.projects | default "") | compact }}
+{{- $tenant := ((.Values.fasit | default dict).tenant | default dict).name | default "nav" }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: validate-kafkarator
+  labels:
+    {{- include "kafkarator.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:   ["kafka.nais.io"]
+        apiVersions: ["v1"]
+        operations:  ["CREATE", "UPDATE"]
+        resources:   ["topics", "streams"]
+  validations:
+    - messageExpression: >-
+        'Kafka pool ' + object.spec.?pool.orValue('') + ' is not supported in this cluster.
+        Allowed values: [{{ $valid | join ", " }}]\n\nPlease see the documentation at https://docs.{{ $tenant }}.cloud.nais.io/persistence/kafka/how-to/create/'
+      expression: >-
+        object.spec.pool in ['{{ $valid | join "', '" }}']
+    # Topic-only rule; the legacy version was already CEL, carried over verbatim.
+    - message: >-
+        Compacted topics can not use tiered storage with local retention.
+        Please remove the local retention configuration from the topic.
+
+        Please see the documentation at https://docs.{{ $tenant }}.cloud.nais.io/persistence/kafka/how-to/create/
+      expression: >-
+        request.kind.kind != 'Topic' ||
+        !has(object.spec.config) ||
+        !has(object.spec.config.cleanupPolicy) ||
+        object.spec.config.cleanupPolicy == 'delete' ||
+        (
+          (!has(object.spec.config.localRetentionBytes) || object.spec.config.localRetentionBytes < 0) &&
+          (!has(object.spec.config.localRetentionHours) || object.spec.config.localRetentionHours < 0)
+        )
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: validate-kafkarator
+  labels:
+    {{- include "kafkarator.labels" . | nindent 4 }}
+spec:
+  policyName: validate-kafkarator
+  validationActions: [Deny]
+{{- end }}
