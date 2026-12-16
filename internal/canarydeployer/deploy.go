@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -220,12 +221,21 @@ func applyToEnvironment(ctx context.Context, cfg *Config, token, env string, man
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+	if err != nil {
+		return fmt.Errorf("reading apply response: %w", err)
+	}
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("apply failed with HTTP status %d", resp.StatusCode)
+		msg := strings.TrimSpace(string(respBody))
+		if msg == "" {
+			msg = http.StatusText(resp.StatusCode)
+		}
+		return fmt.Errorf("apply failed with HTTP status %d: %s", resp.StatusCode, msg)
 	}
 
 	var applyResp applyResponse
-	if err := json.NewDecoder(resp.Body).Decode(&applyResp); err != nil {
+	if err := json.Unmarshal(respBody, &applyResp); err != nil {
 		return fmt.Errorf("decoding apply response: %w", err)
 	}
 

@@ -56,6 +56,36 @@ func TestLoadDeployConfigsOtherTenant(t *testing.T) {
 	}
 }
 
+func TestLoadDeployConfigsSharedProject(t *testing.T) {
+	// Two clusters sharing one Aiven project: the tenant-kind entry must
+	// be the topic cluster regardless of entry order.
+	for _, tc := range []struct{ name, content string }{
+		{"tenant first", `[
+			{"kind":"tenant","cluster_name":"ci","aiven_project":"ci-nais-ci","tenant":"ci-nais"},
+			{"kind":"onprem","cluster_name":"ci-fss","aiven_project":"ci-nais-ci","tenant":"ci-nais"}
+		]`},
+		{"onprem first", `[
+			{"kind":"onprem","cluster_name":"ci-fss","aiven_project":"ci-nais-ci","tenant":"ci-nais"},
+			{"kind":"tenant","cluster_name":"ci","aiven_project":"ci-nais-ci","tenant":"ci-nais"}
+		]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			configs, err := LoadDeployConfigs(writeConfigs(t, tc.content))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(configs) != 2 {
+				t.Fatalf("expected 2 configs, got %d", len(configs))
+			}
+			for _, c := range configs {
+				if c.TopicCluster != "ci" {
+					t.Errorf("topic cluster = %q, want ci", c.TopicCluster)
+				}
+			}
+		})
+	}
+}
+
 func TestRenderCanary(t *testing.T) {
 	cfg := &Config{CanaryImage: "example.com/canary:1"}
 	dc := DeployConfig{Pool: "nav-dev", CanaryCluster: "dev-gcp", TopicCluster: "dev-gcp"}

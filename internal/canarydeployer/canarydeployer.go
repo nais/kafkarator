@@ -130,11 +130,14 @@ func LoadDeployConfigs(path string) ([]DeployConfig, error) {
 	return configs, nil
 }
 
-// topicClusterLookup maps aiven project -> topic cluster. For "nav" only
-// tenant-kind entries with an aiven project are eligible topic clusters.
+// topicClusterLookup maps Aiven project -> topic cluster. For "nav", only
+// tenant-kind entries with an Aiven project are eligible topic clusters.
+// For other tenants, tenant-kind entries win when several clusters share
+// the same Aiven project.
 func topicClusterLookup(entries []deployConfigEntry) map[string]string {
 	lookup := map[string]string{}
 	nav := entries[0].Tenant == "nav"
+
 	for _, e := range entries {
 		if e.AivenProject == "" {
 			continue
@@ -142,6 +145,14 @@ func topicClusterLookup(entries []deployConfigEntry) map[string]string {
 		if nav && e.Kind != "tenant" {
 			continue
 		}
+		lookup[e.AivenProject] = e.ClusterName
+	}
+
+	for _, e := range entries {
+		if e.AivenProject == "" || e.Kind != "tenant" {
+			continue
+		}
+
 		lookup[e.AivenProject] = e.ClusterName
 	}
 
